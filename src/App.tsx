@@ -188,6 +188,43 @@ export default function App() {
           </label>
           <div style={{ height: 16 }} />
           <button className="primary" onClick={() => setStep("names")}>Continue</button>
+          <div className="table-wrap" style={{ marginTop: 24 }}>
+            <table>
+              <thead>
+                <tr>
+                  <th>Scoring</th>
+                  <th>Points</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>Pure 7 book</td><td>2000</td></tr>
+                <tr><td>Wild book (jokers and deuces)</td><td>1500</td></tr>
+                <tr><td>Clean books</td><td>500</td></tr>
+                <tr><td>Dirty books</td><td>300</td></tr>
+                <tr><td>Red 3's</td><td>100</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div className="table-wrap" style={{ marginTop: 16 }}>
+            <table>
+              <thead>
+                <tr>
+                  <th>Card</th>
+                  <th>Count</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>Jokers</td><td>50</td></tr>
+                <tr><td>Aces/deuces</td><td>20</td></tr>
+                <tr><td>8 - king</td><td>10</td></tr>
+                <tr><td>4 - 7</td><td>5</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div className="player-card" style={{ marginTop: 16, textAlign: "left" }}>
+            <p>Red threes are -300 if caught in hand or foot.</p>
+            <p>Black threes are -100 if caught in hand or foot.</p>
+          </div>
         </section>
       )}
 
