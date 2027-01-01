@@ -42,6 +42,10 @@ function cumulativeTotal(player: Player, roundIndex: number): number {
     .reduce((sum, score) => sum + roundTotal(score), 0);
 }
 
+function hasAllRounds(player: Player): boolean {
+  return Array.from({ length: MAX_ROUNDS }, (_, roundIndex) => player.scores[roundIndex]).every(Boolean);
+}
+
 export default function App() {
   const [step, setStep] = useState<"count" | "names" | "players" | "scores" | "results">("count");
   const [playerCount, setPlayerCount] = useState(4);
@@ -79,19 +83,20 @@ export default function App() {
   };
 
   const saveScore = () => {
-    setPlayers((old) =>
-      old.map((player, index) => {
-        if (index !== selectedPlayer) return player;
-        const scores = [...player.scores];
-        scores[selectedRound] = draft;
-        return { ...player, scores };
-      })
-    );
+    const updatedPlayers = players.map((player, index) => {
+      if (index !== selectedPlayer) return player;
+      const scores = [...player.scores];
+      scores[selectedRound] = draft;
+      return { ...player, scores };
+    });
+    setPlayers(updatedPlayers);
 
-    if (selectedRound === MAX_ROUNDS - 1 && selectedPlayer === players.length - 1) {
+    if (updatedPlayers.length > 0 && updatedPlayers.every(hasAllRounds)) {
       setStep("results");
     } else if (selectedPlayer === players.length - 1) {
-      setSelectedRound((round) => round + 1);
+      if (selectedRound < MAX_ROUNDS - 1) {
+        setSelectedRound((round) => round + 1);
+      }
       setSelectedPlayer(0);
       setDraft(emptyScore());
       setStep("players");
@@ -120,8 +125,8 @@ export default function App() {
     </label>
   );
 
-  const allRoundsComplete = players.every((player) => player.scores.length >= MAX_ROUNDS);
-  const resultsReady = step === "results" || allRoundsComplete;
+  const allRoundsComplete = players.length > 0 && players.every(hasAllRounds);
+  const resultsReady = allRoundsComplete;
 
   const winners = resultsReady
     ? (() => {
@@ -251,6 +256,7 @@ export default function App() {
                       <button
                         className={`round-button ${player.scores[roundIndex] ? "complete" : ""}`}
                         key={roundIndex}
+                        disabled={player.scores.slice(0, roundIndex).filter(Boolean).length < roundIndex}
                         onClick={() => openScoreEntry(playerIndex, roundIndex)}
                       >
                         {player.scores[roundIndex] ? `✓ Round ${roundIndex + 1}` : `Round ${roundIndex + 1}`}
