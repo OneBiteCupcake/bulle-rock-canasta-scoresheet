@@ -76,3 +76,7 @@ export default defineConfig([
 ])
 
 ```
+
+## Saved games
+
+Games are stored automatically in a SQLite database in this browser's IndexedDB storage. They remain available after refreshes in the same browser profile, but are not synchronized across browsers or devices. Clearing the browser's site data will remove saved games.

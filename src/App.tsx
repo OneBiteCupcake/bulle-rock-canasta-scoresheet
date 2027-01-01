@@ -1,4 +1,11 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import {
+  listSavedGames,
+  loadSavedGame,
+  saveGameSnapshot,
+  type GameSnapshot,
+  type SavedGame,
+} from "./gameStorage";
 
 const MAX_ROUNDS = 4;
 
@@ -46,6 +53,10 @@ function hasAllRounds(player: Player): boolean {
   return Array.from({ length: MAX_ROUNDS }, (_, roundIndex) => player.scores[roundIndex]).every(Boolean);
 }
 
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 export default function App() {
   const [step, setStep] = useState<"count" | "names" | "players" | "scores" | "results">("count");
   const [playerCount, setPlayerCount] = useState(4);
@@ -56,6 +67,63 @@ export default function App() {
   const [selectedPlayer, setSelectedPlayer] = useState(0);
   const [selectedRound, setSelectedRound] = useState(0);
   const [draft, setDraft] = useState<PlayerScore>(emptyScore());
+  const [savedGames, setSavedGames] = useState<SavedGame[]>([]);
+  const [selectedSavedGameId, setSelectedSavedGameId] = useState("");
+  const [activeGameId, setActiveGameId] = useState<number | null>(null);
+  const [storageReady, setStorageReady] = useState(false);
+  const [saveStatus, setSaveStatus] = useState("Loading saved games...");
+  const [saveError, setSaveError] = useState("");
+  const saveSequence = useRef(0);
+
+  useEffect(() => {
+    let active = true;
+    listSavedGames()
+      .then((games) => {
+        if (!active) return;
+        setSavedGames(games);
+        setSaveStatus("");
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setSaveError(`Could not load saved games: ${getErrorMessage(error)}`);
+        setSaveStatus("");
+      })
+      .finally(() => {
+        if (active) setStorageReady(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!storageReady || activeGameId === null || players.length === 0) return;
+
+    const sequence = ++saveSequence.current;
+    const snapshot: GameSnapshot = {
+      players,
+      selectedPlayer,
+      selectedRound,
+      draft,
+      step: step === "scores" || step === "results" ? step : "players",
+    };
+    void saveGameSnapshot(activeGameId, snapshot)
+      .then((game) => {
+        if (sequence !== saveSequence.current) return;
+        setSaveError("");
+        setSavedGames((old) =>
+          [game, ...old.filter((savedGame) => savedGame.id !== game.id)]
+            .sort((first, second) => second.updatedAt.localeCompare(first.updatedAt))
+        );
+        setSaveStatus("Saved automatically");
+      })
+      .catch((error: unknown) => {
+        if (sequence !== saveSequence.current) return;
+        setSaveError(`Automatic save failed: ${getErrorMessage(error)}`);
+        setSaveStatus("");
+      });
+  }, [activeGameId, draft, players, selectedPlayer, selectedRound, step, storageReady]);
 
   const setCount = (value: number) => {
     const count = Math.max(2, Math.min(12, value || 1));
@@ -63,15 +131,80 @@ export default function App() {
     setNames((old) => Array.from({ length: count }, (_, i) => old[i] ?? ""));
   };
 
-  const createPlayers = () => {
+  const startNewGame = () => {
+    setActiveGameId(null);
+    setSelectedSavedGameId("");
+    setPlayers([]);
+    setNames(Array.from({ length: playerCount }, () => ""));
+    setSelectedPlayer(0);
+    setSelectedRound(0);
+    setDraft(emptyScore());
+    setSaveError("");
+    setSaveStatus("");
+    setStep("names");
+  };
+
+  const loadGameSelection = async (value: string) => {
+    if (!value) {
+      setSelectedSavedGameId("");
+      return;
+    }
+
+    setSaveError("");
+    setSaveStatus("Loading saved game...");
+    try {
+      const loaded = await loadSavedGame(Number(value));
+      if (!loaded) throw new Error("The selected saved game could not be found.");
+      const loadedPlayers = loaded.snapshot.players;
+      setSelectedSavedGameId(value);
+      setActiveGameId(loaded.game.id);
+      setPlayers(loadedPlayers);
+      setNames(loadedPlayers.map((player) => player.name));
+      setPlayerCount(loadedPlayers.length);
+      setSelectedPlayer(Math.min(loaded.snapshot.selectedPlayer, loadedPlayers.length - 1));
+      setSelectedRound(Math.min(loaded.snapshot.selectedRound, MAX_ROUNDS - 1));
+      setDraft(loaded.snapshot.draft);
+      setStep(loaded.snapshot.step);
+      setSaveStatus("Saved game loaded");
+    } catch (error) {
+      setSaveError(`Could not load the selected game: ${getErrorMessage(error)}`);
+      setSaveStatus("");
+    }
+  };
+
+  const createPlayers = async () => {
     if (names.some((name) => !name.trim())) return;
-    setPlayers((old) =>
-      names.map((name, index) => ({
-        name: name.trim(),
-        scores: old[index]?.scores ?? [],
-      }))
-    );
-    setStep("players");
+    const newPlayers = names.map((name, index) => ({
+      name: name.trim(),
+      scores: players[index]?.scores ?? [],
+    }));
+    const snapshot: GameSnapshot = {
+      players: newPlayers,
+      selectedPlayer: 0,
+      selectedRound: 0,
+      draft: emptyScore(),
+      step: "players",
+    };
+    setSaveError("");
+    setSaveStatus("Saving game...");
+    try {
+      const savedGame = await saveGameSnapshot(activeGameId, snapshot);
+      setPlayers(newPlayers);
+      setActiveGameId(savedGame.id);
+      setSelectedSavedGameId(String(savedGame.id));
+      setSavedGames((old) =>
+        [savedGame, ...old.filter((game) => game.id !== savedGame.id)]
+          .sort((first, second) => second.updatedAt.localeCompare(first.updatedAt))
+      );
+      setSelectedPlayer(0);
+      setSelectedRound(0);
+      setDraft(emptyScore());
+      setStep("players");
+      setSaveStatus("Saved automatically");
+    } catch (error) {
+      setSaveError(`Could not save the game: ${getErrorMessage(error)}`);
+      setSaveStatus("");
+    }
   };
 
   const openScoreEntry = (playerIndex: number, roundIndex: number) => {
@@ -162,6 +295,8 @@ export default function App() {
         .center { max-width: 480px; }
         .field { display: grid; gap: 7px; font-weight: 700; }
         input[type="number"], input[type="text"] { width: 100%; border: 1px solid #cbd6e4; border-radius: 9px; padding: 11px 12px; font-size: 16px; }
+        select { width: 100%; border: 1px solid #cbd6e4; border-radius: 9px; padding: 11px 12px; font-size: 16px; color: #183153; background: white; color-scheme: light; }
+        select option { color: #183153; background: white; }
         .name-list { display: grid; gap: 12px; margin-bottom: 20px; }
         button { border: 0; border-radius: 9px; background: #4968df; color: white; padding: 11px 16px; font-weight: 800; cursor: pointer; }
         button:disabled { cursor: not-allowed; opacity: .45; }
@@ -186,11 +321,37 @@ export default function App() {
         @media (max-width: 600px) { .card { padding: 18px; } .score-grid { grid-template-columns: 1fr; } }
       `}</style>
 
+      {saveError ? (
+        <p role="alert" style={{ maxWidth: 980, margin: "0 auto 16px", color: "#c62828", fontWeight: 700 }}>
+          {saveError}
+        </p>
+      ) : saveStatus ? (
+        <p role="status" style={{ maxWidth: 980, margin: "0 auto 16px", textAlign: "center" }}>
+          {saveStatus}
+        </p>
+      ) : null}
+
       {step === "count" && (
         <section className="card center">
           <h1>Canasta Scorekeeper</h1>
           <label className="field">
-            <span>How many players?</span>
+            <span>Load a saved game</span>
+            <select
+              value={selectedSavedGameId}
+              disabled={!storageReady || savedGames.length === 0}
+              onChange={(event) => void loadGameSelection(event.target.value)}
+            >
+              <option value="">Select a saved game...</option>
+              {savedGames.map((game) => (
+                <option key={game.id} value={game.id}>{game.title}</option>
+              ))}
+            </select>
+          </label>
+          <p style={{ margin: "8px 0 20px", fontSize: 13, textAlign: "center" }}>
+            Saved games are stored in this browser and are not shared across devices.
+          </p>
+          <label className="field">
+            <span>Players in a new game</span>
             <input
               type="number"
               min="1"
@@ -200,7 +361,12 @@ export default function App() {
             />
           </label>
           <div style={{ height: 16 }} />
-          <button className="primary" onClick={() => setStep("names")}>Continue</button>
+          <button className="primary" disabled={!storageReady} onClick={startNewGame}>
+            Start New Game
+          </button>
+          {savedGames.length === 0 && storageReady && !saveError && (
+            <p style={{ textAlign: "center" }}>No saved games yet.</p>
+          )}
           <div className="table-wrap" style={{ marginTop: 24 }}>
             <table>
               <thead>
