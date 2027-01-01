@@ -198,7 +198,7 @@ export default function App() {
               </thead>
               <tbody>
                 <tr><td>Pure 7 book</td><td>2000</td></tr>
-                <tr><td>Wild book (jokers and deuces)</td><td>1500</td></tr>
+                <tr><td>Wild book (Jokers and Deuces)</td><td>1500</td></tr>
                 <tr><td>Clean books</td><td>500</td></tr>
                 <tr><td>Dirty books</td><td>300</td></tr>
                 <tr><td>Red 3's</td><td>100</td></tr>
@@ -215,7 +215,7 @@ export default function App() {
               </thead>
               <tbody>
                 <tr><td>Jokers</td><td>50</td></tr>
-                <tr><td>Aces/deuces</td><td>20</td></tr>
+                <tr><td>Aces/Deuces</td><td>20</td></tr>
                 <tr><td>8 - king</td><td>10</td></tr>
                 <tr><td>4 - 7</td><td>5</td></tr>
               </tbody>
@@ -314,6 +314,16 @@ export default function App() {
       {step === "scores" && (
         <section className="card center">
           <h1>{players[selectedPlayer].name} — Round {selectedRound + 1}</h1>
+          <div className="player-card" style={{ marginBottom: 16, textAlign: "left" }}>
+            <p>Round {selectedRound + 1} total: {roundTotal(draft)} points</p>
+            <p>
+              Current score: {players[selectedPlayer].scores.reduce(
+                (sum, score, roundIndex) =>
+                  sum + (roundIndex === selectedRound ? 0 : roundTotal(score)),
+                roundTotal(draft)
+              )} points
+            </p>
+          </div>
           <div className="score-grid">
             <label className="toggle">
               <span>7's Canasta <small>(2,000)</small></span>
