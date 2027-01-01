@@ -333,7 +333,7 @@ export default function App() {
 
       {step === "count" && (
         <section className="card center">
-          <h1>Canasta Scorekeeper</h1>
+          <h1>Hand and Foot Scoresheet</h1>
           <label className="field">
             <span>Load a saved game</span>
             <select

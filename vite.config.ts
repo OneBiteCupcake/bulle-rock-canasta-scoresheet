@@ -4,7 +4,7 @@ import { defineConfig } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig({
-  base: '/bulle-rock-canasta-scoresheet/',
+  base: '/hand-and-foot-scoresheet/',
   devtools: {
     // Remove this `apply` property to enable devtools for build as well
     apply: 'serve',
