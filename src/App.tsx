@@ -296,7 +296,9 @@ export default function App() {
                         disabled={player.scores.slice(0, roundIndex).filter(Boolean).length < roundIndex}
                         onClick={() => openScoreEntry(playerIndex, roundIndex)}
                       >
-                        {player.scores[roundIndex] ? `✓ Round ${roundIndex + 1}` : `Round ${roundIndex + 1}`}
+                        {player.scores[roundIndex]
+                          ? `✓ Round ${roundIndex + 1}: ${roundTotal(player.scores[roundIndex])} pts`
+                          : `Round ${roundIndex + 1}`}
                       </button>
                     ))}
                   </div>
@@ -314,16 +316,6 @@ export default function App() {
       {step === "scores" && (
         <section className="card center">
           <h1>{players[selectedPlayer].name} — Round {selectedRound + 1}</h1>
-          <div className="player-card" style={{ marginBottom: 16, textAlign: "left" }}>
-            <p>Round {selectedRound + 1} total: {roundTotal(draft)} points</p>
-            <p>
-              Current score: {players[selectedPlayer].scores.reduce(
-                (sum, score, roundIndex) =>
-                  sum + (roundIndex === selectedRound ? 0 : roundTotal(score)),
-                roundTotal(draft)
-              )} points
-            </p>
-          </div>
           <div className="score-grid">
             <label className="toggle">
               <span>7's Canasta <small>(2,000)</small></span>
