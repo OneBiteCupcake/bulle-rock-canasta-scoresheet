@@ -83,6 +83,8 @@ export default function App() {
   };
 
   const saveScore = () => {
+    if (draft.cardCount % 5 !== 0) return;
+
     const updatedPlayers = players.map((player, index) => {
       if (index !== selectedPlayer) return player;
       const scores = [...player.scores];
@@ -118,10 +120,21 @@ export default function App() {
         min="0"
         step={key === "cardCount" ? 5 : 1}
         value={draft[key]}
+        aria-invalid={key === "cardCount" && draft.cardCount % 5 !== 0}
+        style={
+          key === "cardCount" && draft.cardCount % 5 !== 0
+            ? { borderColor: "#c62828" }
+            : undefined
+        }
         onChange={(event) =>
           setDraft({ ...draft, [key]: Math.max(0, Number(event.target.value) || 0) })
         }
       />
+      {key === "cardCount" && draft.cardCount % 5 !== 0 && (
+        <span role="alert" style={{ color: "#c62828", fontWeight: 600 }}>
+          Card count must be a multiple of 5.
+        </span>
+      )}
     </label>
   );
 
@@ -338,9 +351,14 @@ export default function App() {
             {numberField("Number of red 3's (100 each)", "redThrees")}
             {numberField("Card count", "cardCount")}
           </div>
+          <p style={{ marginTop: 18, fontWeight: 800 }}>
+            Round total: {roundTotal(draft)} points
+          </p>
           <div className="actions">
             <button className="secondary" onClick={() => setStep("players")}>Cancel</button>
-            <button style={{ flex: 1 }} onClick={saveScore}>Save Round</button>
+            <button style={{ flex: 1 }} disabled={draft.cardCount % 5 !== 0} onClick={saveScore}>
+              Save Round
+            </button>
           </div>
         </section>
       )}
